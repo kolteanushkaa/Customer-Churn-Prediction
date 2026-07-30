@@ -1,126 +1,59 @@
-import pandas as pd
+def preprocess(self):
 
-from sklearn.model_selection import train_test_split
-from sklearn.preprocessing import LabelEncoder
+    # -----------------------------
+    # Remove Customer ID
+    # -----------------------------
+    if "customerID" in self.df.columns:
+        self.df.drop(columns=["customerID"], inplace=True)
 
-from imblearn.over_sampling import SMOTE
-
-
-class DataPreprocessor:
-
-    def __init__(self, df):
-
-        self.df = df.copy()
-
-        self.encoders = {}
-
-    def preprocess(self):
-
-        # -----------------------------
-        # Remove Customer ID
-        # -----------------------------
-
-        if "customerID" in self.df.columns:
-
-            self.df.drop(
-                columns=["customerID"],
-                inplace=True
-            )
-
-        # -----------------------------
-        # Handle TotalCharges
-        # -----------------------------
-
-        if "TotalCharges" in self.df.columns:
-
-            self.df["TotalCharges"] = pd.to_numeric(
-                self.df["TotalCharges"],
-                errors="coerce"
-            )
-
-            self.df["TotalCharges"].fillna(
-                self.df["TotalCharges"].median(),
-                inplace=True
-            )
-
-        # -----------------------------
-        # Missing Values
-        # -----------------------------
-
-        for column in self.df.columns:
-
-            if self.df[column].dtype == "object":
-
-                self.df[column].fillna(
-                    self.df[column].mode()[0],
-                    inplace=True
-                )
-
-            else:
-
-                self.df[column].fillna(
-                    self.df[column].median(),
-                    inplace=True
-                )
-
-        # -----------------------------
-        # Label Encoding
-        # -----------------------------
-
-        categorical = self.df.select_dtypes(
-            include="object"
-        ).columns
-
-        for column in categorical:
-
-            encoder = LabelEncoder()
-
-            self.df[column] = encoder.fit_transform(
-                self.df[column]
-            )
-
-            self.encoders[column] = encoder
-
-        # -----------------------------
-        # Features and Target
-        # -----------------------------
-
-        X = self.df.drop(
-            columns=["Churn"]
+    # -----------------------------
+    # Convert TotalCharges
+    # -----------------------------
+    if "TotalCharges" in self.df.columns:
+        self.df["TotalCharges"] = pd.to_numeric(
+            self.df["TotalCharges"],
+            errors="coerce"
         )
 
-        y = self.df["Churn"]
+    # -----------------------------
+    # Handle Missing Values
+    # -----------------------------
+    numeric_cols = self.df.select_dtypes(include=["number"]).columns
+    categorical_cols = self.df.select_dtypes(
+        include=["object", "string", "category"]
+    ).columns
 
-        return X, y
-
-    def train_test_data(self):
-
-        X, y = self.preprocess()
-
-        return train_test_split(
-            X,
-            y,
-            test_size=0.20,
-            random_state=42,
-            stratify=y
+    for col in numeric_cols:
+        self.df[col] = self.df[col].fillna(
+            self.df[col].median()
         )
 
-    def apply_smote(self):
-
-        X_train, X_test, y_train, y_test = self.train_test_data()
-
-        smote = SMOTE(
-            random_state=42
+    for col in categorical_cols:
+        self.df[col] = self.df[col].fillna(
+            self.df[col].mode()[0]
         )
 
-        X_train_smote, y_train_smote = smote.fit_resample(
-            X_train,
-            y_train
+    # -----------------------------
+    # Label Encoding
+    # -----------------------------
+    categorical = self.df.select_dtypes(
+        include=["object", "string", "category"]
+    ).columns
+
+    for column in categorical:
+
+        encoder = LabelEncoder()
+
+        self.df[column] = encoder.fit_transform(
+            self.df[column].astype(str)
         )
 
-        return (
-            X_train_smote,
-            X_test,
-            y_train_smote,
-            y_test
-        )
+        self.encoders[column] = encoder
+
+    # -----------------------------
+    # Features and Target
+    # -----------------------------
+    X = self.df.drop(columns=["Churn"])
+    y = self.df["Churn"]
+
+    return X, y
