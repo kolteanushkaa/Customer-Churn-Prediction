@@ -8,53 +8,67 @@ from imblearn.over_sampling import SMOTE
 class DataPreprocessor:
 
     def __init__(self, df):
+
         self.df = df.copy()
         self.encoders = {}
 
     def preprocess(self):
 
-        # Remove customerID
+        # -----------------------------
+        # Remove Customer ID
+        # -----------------------------
         if "customerID" in self.df.columns:
             self.df.drop(columns=["customerID"], inplace=True)
 
+        # -----------------------------
         # Convert TotalCharges
+        # -----------------------------
         if "TotalCharges" in self.df.columns:
             self.df["TotalCharges"] = pd.to_numeric(
                 self.df["TotalCharges"],
                 errors="coerce"
             )
 
-        # Detect numeric & categorical columns
+        # -----------------------------
+        # Identify column types
+        # -----------------------------
         numeric_cols = self.df.select_dtypes(include=["number"]).columns
-        categorical_cols = self.df.columns.difference(numeric_cols)
+        categorical_cols = self.df.select_dtypes(
+            include=["object", "string", "category"]
+        ).columns
 
-        # Fill numeric columns
+        # -----------------------------
+        # Fill missing numeric values
+        # -----------------------------
         for col in numeric_cols:
             self.df[col] = self.df[col].fillna(
                 self.df[col].median()
             )
 
-        # Fill categorical columns
+        # -----------------------------
+        # Fill missing categorical values
+        # -----------------------------
         for col in categorical_cols:
             self.df[col] = self.df[col].fillna(
                 self.df[col].mode()[0]
             )
 
-        # Encode categorical columns except target
+        # -----------------------------
+        # Label Encode categorical columns
+        # -----------------------------
         for col in categorical_cols:
-            if col != "Churn":
-                encoder = LabelEncoder()
-                self.df[col] = encoder.fit_transform(
-                    self.df[col].astype(str)
-                )
-                self.encoders[col] = encoder
 
-        # Encode target
-        if self.df["Churn"].dtype != "int64":
-            self.df["Churn"] = LabelEncoder().fit_transform(
-                self.df["Churn"]
+            encoder = LabelEncoder()
+
+            self.df[col] = encoder.fit_transform(
+                self.df[col].astype(str)
             )
 
+            self.encoders[col] = encoder
+
+        # -----------------------------
+        # Features & Target
+        # -----------------------------
         X = self.df.drop(columns=["Churn"])
         y = self.df["Churn"]
 
